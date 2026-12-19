@@ -1,0 +1,779 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#03050d">
+  <title>System Check · Işık Dalgası</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+      --mid: 45%;
+      --bottom: 66%;
+      --cyan: #9deaff;
+      --fade: .42s cubic-bezier(.2,.7,.25,1);
+    }
+    * { box-sizing: border-box }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden }
+    body {
+      background: #03050d;
+      color: #e5f5ff;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    button {
+      background: none;
+      border: 0;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 4px }
+    #stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      isolation: isolate;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse 64% 50% at 34% 102%, #02122290, transparent 85%),
+        radial-gradient(ellipse 90% 68% at 63% -27%, #25203966, transparent),
+        linear-gradient(#090a14, #05060f 42%, #02040b 68%, #020812);
+    }
+    #sky {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      background:
+        radial-gradient(ellipse 35% 64% at 73% 63%, #ffc88477, transparent 80%),
+        radial-gradient(ellipse 32% 72% at 54% 20%, #7671ff88, transparent 84%),
+        radial-gradient(ellipse 40% 72% at 25% 24%, #008fec99, transparent 87%);
+    }
+    #field {
+      position: absolute;
+      inset: 0;
+      touch-action: manipulation;
+      cursor: pointer;
+    }
+    canvas {
+      position: absolute;
+      top: var(--mid);
+      left: 0;
+      width: 100%;
+      transform: translateY(-50%);
+      pointer-events: none;
+      mix-blend-mode: screen;
+      transition: top .65s ease-in-out, transform .65s ease-in-out;
+    }
+    #haze { filter: blur(clamp(7px, 1.18vh, 20px)); opacity: .88 }
+    #stage.solo { --mid: 50% }
+    #stage.solo canvas { transform: translateY(-50%) scaleY(1.24) }
+    .panel { transition: opacity var(--fade), transform var(--fade) }
+    .solo .panel { opacity: 0; pointer-events: none; transform: translateY(-6px) }
+    header {
+      position: absolute;
+      inset: auto 0 74.7%;
+      display: grid;
+      justify-items: center;
+      pointer-events: none;
+    }
+    h1 {
+      margin: 0;
+      font-size: min(6.45vh, 8.4vw);
+      font-weight: 350;
+      line-height: 1.12;
+      letter-spacing: -.052em;
+      text-align: center;
+      color: #d3eeff;
+      text-shadow: 0 0 .13em #8fcfff5e, 0 0 .48em #428cff50;
+    }
+    .track {
+      position: relative;
+      margin: min(1.35vh, 2.4vw) 0 min(.95vh, 1.8vw);
+      width: min(27vh, 39vw);
+      height: clamp(2px, .33vh, 4px);
+      border-radius: 8px;
+      background: linear-gradient(90deg,#565d914a,#86dcff55);
+    }
+    #progress {
+      position: absolute;
+      inset: 0;
+      transform: scaleX(0);
+      transform-origin: left;
+      background: linear-gradient(90deg, #9e99ff, #7dbeff, #97eeff);
+      box-shadow: 0 0 9px #6e9bff82;
+      border-radius: inherit;
+    }
+    .status {
+      display: flex;
+      align-items: center;
+      gap: .75em;
+      font-size: clamp(12px,1.58vh,20px);
+      font-weight: 450;
+      font-variant-numeric: tabular-nums;
+      color: #b2d6f3;
+    }
+    #action {
+      position: relative;
+      padding: .26em .75em .32em;
+      border-radius: 2em;
+      border: 1px solid #86b3e065;
+      font-size: .95em;
+      color: #e1f5ff;
+      background: #18263f88;
+      pointer-events: auto;
+      transition: background .18s, border-color .18s;
+    }
+    #action::after { content: ""; position:absolute; inset: -8px -5px }
+    #action:hover { background: #38609466; border-color: #92dfff }
+    .solo #action { pointer-events: none }
+    #report {
+      position: absolute;
+      top: var(--bottom);
+      width: min(64vw, 90vh, 1160px);
+      left: 0;
+      right: 0;
+      margin: auto;
+      pointer-events: none;
+      font-size: clamp(12px, min(1.64vh, 1.35vw), 21px);
+    }
+    #report::before {
+      content: "";
+      display: block;
+      height: 1px;
+      background: linear-gradient(90deg,transparent,#a487f7a8 20%,#5792ff 50%,#8fdcffae 81%,transparent);
+      margin: 0 -2.2% .71em;
+      opacity: var(--rule,0);
+    }
+    ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0,1fr));
+      column-gap: 6.4%;
+    }
+    li {
+      display: flex;
+      align-items: center;
+      gap: .62em;
+      line-height: 1.3;
+      min-height: 1.95em;
+      font-weight: 450;
+      letter-spacing: -.015em;
+      color: #cce3f6;
+      border-bottom: 1px solid #8aa4c52e;
+      text-shadow: 0 0 9px #7cbcff50;
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    li svg {
+      width: 1.02em;
+      height: 1.02em;
+      flex: none;
+      color: #82f9db;
+      filter: drop-shadow(0 0 3px #53e4d748);
+    }
+    svg {
+      display: block; fill: none; stroke: currentColor; stroke-width: 1.65;
+      stroke-linejoin: round; stroke-linecap: round;
+    }
+    #tools {
+      display: flex;
+      gap: 2px;
+      position: absolute;
+      right: max(19px, env(safe-area-inset-right));
+      bottom: max(16px, env(safe-area-inset-bottom));
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity .35s, transform .35s;
+      pointer-events: none;
+    }
+    .awake #tools, #tools:hover, #tools:focus-within {
+      opacity: 1; transform: none; pointer-events: auto;
+    }
+    #tools button {
+      position: relative;
+      color: #a6bdd7;
+      width: 42px; height: 42px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      transition: color .2s, background .2s;
+    }
+    #tools button:hover, #tools button:focus-visible, #tools button[aria-pressed="true"] {
+      background: #75c7ff17;
+      color: #b3f6ff;
+    }
+    #sound {
+      position: absolute;
+      bottom: max(22px,env(safe-area-inset-bottom));
+      left: 50%; transform: translateX(-50%);
+      display: flex; gap: 20px;
+      align-items: center; justify-content: center;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+    #mic {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      min-height: 43px;
+      padding: 0 18px;
+      border: 1px solid #81ccff55;
+      background: linear-gradient(120deg,#0c263bde,#0c152ada);
+      border-radius: 24px;
+      box-shadow: inset 0 1px #a6dfff10, 0 0 24px #127ac212;
+      color: #d5eeff;
+      font-weight: 500;
+      transition: border-color .2s, background-color .2s;
+    }
+    #mic:hover { border-color: #8cd6ffb0 }
+    #mic svg { width: 18px; height: 18px; color: var(--cyan) }
+    #mic[aria-pressed=true] { border-color: #72e5d887; color: #dafffb }
+    #mic[aria-pressed=true] svg { color: #79ffdf }
+    #sensitivity { display: flex; gap: 10px; align-items: center; color: #bed5ee; font-size: 13px }
+    #gain { accent-color: #8bd9ff; width: 108px; margin: 0; cursor: pointer; height: 28px }
+    #level {
+      display: block; width: 43px; height: 14px;
+      background: #294358;
+      mask-image: repeating-linear-gradient(to right, #000 0px 3px,transparent 3px 5px);
+      -webkit-mask-image: repeating-linear-gradient(to right, #000 0px 3px,transparent 3px 5px);
+    }
+    #level i { display: block; height: 100%; background: #76f4dc; transform: scaleX(0); transform-origin: left }
+    #message {
+      position: absolute; text-align: center; white-space: normal;
+      bottom: calc(100% + 12px); left: 50%; transform: translateX(-50%);
+      width: max-content; max-width: min(440px,90vw); padding: 9px 14px;
+      color: #e1f1ff; line-height: 1.45; background: #09172bf5;
+      border-radius: 11px; border: 1px solid #6899ba66;
+    }
+    #message:empty, #stage:not(.live) #sensitivity, #stage:not(.live) #level,
+    #stage.live #reset { display: none }
+    #stage.live #field { cursor: default }
+    #tools svg { width: 19px; height: 19px }
+    #tools [hidden], #tools svg[hidden] { display: none }
+    #tools button::after {
+      content: attr(aria-label);
+      position: absolute;
+      bottom: 108%; right: 0;
+      padding: 6px 9px;
+      opacity: 0; transform: translateY(4px);
+      background: #111a2c;
+      color: #e5f4ff;
+      border: 1px solid #a7ddff20;
+      border-radius: 6px;
+      font-size: 12px;
+      white-space: nowrap;
+      pointer-events: none;
+      transition: .2s;
+    }
+    @media (hover:hover) {
+      #tools button:hover::after, #tools button:focus-visible::after { opacity: 1; transform: none }
+      #stage:not(.awake) #field { cursor: none }
+    }
+    @media (max-aspect-ratio: 1/1) {
+      :root { --mid: 42%; --bottom: 59% }
+      header { bottom: 74% }
+      h1 { font-size: min(9.8vw,6.15vh) }
+      .track { width: min(43vw,26vh) }
+      #report { width: 87%; font-size: clamp(11px,min(3.15vw,1.85vh),17px) }
+      ul { grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 5% }
+      li { min-height: min(3.75vh,2.55em); gap: .43em }
+      #tools { right: max(12px, env(safe-area-inset-right)); bottom: max(9px, env(safe-area-inset-bottom)) }
+    }
+    @media (max-height:540px) and (orientation:landscape) {
+      header { bottom: 72% }
+      h1 { font-size: 7.2vh }
+      .status, #report { font-size: clamp(9px,2.65vh,12px) }
+      .track { width: 31vh; margin: .9vh 0 }
+      #report { width: min(76vw,120vh) }
+      li { min-height: 4.45vh }
+      #tools { right: 7px; bottom: 3px; gap: 0 }
+      #tools button { width: 33px; height: 33px }
+      #tools svg { width: 16px; height: 16px }
+    }
+    @media (max-width:900px), (max-height:540px) {
+      #tools { top: max(5px, env(safe-area-inset-top)); bottom: auto; right: max(6px, env(safe-area-inset-right)) }
+      #tools button::after { top: 108%; bottom: auto }
+    }
+    @media (max-width:510px) {
+      #sound { flex-direction: column; gap: 4px; font-size: 13px; bottom: max(14px,env(safe-area-inset-bottom)) }
+      #mic { min-height: 40px }
+    }
+    @media (max-height:540px) and (orientation:landscape) {
+      #sound { left: max(10px,env(safe-area-inset-left)); top: 6px; bottom: auto; transform: none; font-size: 12px }
+      #mic { min-height: 33px; padding: 0 11px }
+      #sensitivity { position: absolute; top: calc(100% + 3px); left: 3px; font-size: 11px }
+      #gain { width: 84px }
+      #message { top: calc(100% + 6px); bottom: auto; left: 0; transform: none }
+    }
+    @media (prefers-reduced-motion:reduce) { * { transition: none !important } }
+  </style>
+</head>
+<body>
+  <main id="stage" class="awake" aria-label="Işık dalgası ve sistem kontrolü animasyonu">
+    <div id="sky"></div>
+    <div id="field" aria-hidden="true">
+      <canvas id="haze"></canvas>
+      <canvas id="rays"></canvas>
+    </div>
+    <header class="panel" lang="en">
+      <h1 id="heading">System Check</h1>
+      <div class="track" aria-hidden="true"><div id="progress"></div></div>
+      <div class="status">
+        <span id="status">Starting checks</span>
+        <button type="button" id="action">Stop</button>
+      </div>
+    </header>
+    <section id="report" class="panel" lang="en" aria-label="Simulated checks">
+      <ul id="checks"></ul>
+    </section>
+    <div id="sound">
+      <button type="button" id="mic" aria-pressed="false" aria-keyshortcuts="M" title="Mikrofon (M)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6"/></svg>
+        <span id="micText">Mikrofonu aç</span>
+        <span id="level" aria-hidden="true"><i></i></span>
+      </button>
+      <label id="sensitivity">Hassasiyet <input type="range" id="gain" min="-18" max="24" step="1" value="0"></label>
+      <div id="message" role="status"></div>
+    </div>
+    <nav id="tools" aria-label="Animasyon denetimleri">
+      <button type="button" id="play" aria-label="Duraklat (Boşluk)">
+        <svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="2.5"/></svg>
+        <svg hidden viewBox="0 0 24 24"><path d="m7 4 12 8-12 8Z"/></svg>
+      </button>
+      <button type="button" id="reset" aria-label="Baştan oynat (R)">
+        <svg viewBox="0 0 24 24"><path d="M3.5 10a8.5 8.5 0 1 1 1.25 7M3.5 4.5V10H9"/></svg>
+      </button>
+      <button type="button" id="solo" aria-label="Yalnızca dalga (D)" aria-pressed="false">
+        <svg viewBox="0 0 24 24"><path d="M2 12h3l3-8 5 16 3-11 2 6 2-3h2"/></svg>
+      </button>
+      <button type="button" id="full" aria-label="Tam ekran (F)">
+        <svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg>
+        <svg hidden viewBox="0 0 24 24"><path d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/></svg>
+      </button>
+    </nav>
+  </main>
+  <script>
+  (() => {
+    'use strict';
+    const $ = id => document.getElementById(id);
+    const stage = $('stage'), field = $('field');
+    const heading = $('heading'), status = $('status'), action = $('action');
+    const rays = $('rays'), haze = $('haze');
+    const ink = rays.getContext('2d'), glow = haze.getContext('2d');
+    const tau = 2 * Math.PI, { sin, cos, exp, min, max } = Math;
+    const clamp = n => max(0, min(1, n));
+    function smooth(a, b, x) {
+      const t = clamp((x-a)/(b-a));
+      return t*t*(3-2*t);
+    }
+
+    // Arayüzdeki kontroller bir görsel simülasyondur.
+    const labels = [
+      'Errors since deploy', 'Agent roster', 'Deploy · version',
+      'Voice identity', 'PC bridge', 'Guard suite',
+      'Loops beating', 'Database', 'Calendar token',
+      'Mail in', 'Instagram token', 'Live agent · OpenAI', 'Voice out · credits'
+    ];
+    const rows = labels.map(label => {
+      const row = document.createElement('li');
+      row.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m3.5 10 4 4L16.5 5.5" stroke-width="2.2"/></svg>';
+      row.append(label);
+      $('checks').append(row);
+      return row;
+    });
+
+    const duration = 21.6667;
+    const travelTime = .36; // Sesin sağ kenardan sol kenara ulaşma süresi (saniye).
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let time = reduced ? 11.1 : 0, paused = reduced, solo = false;
+    let mic = null, pending = null, sensitivity = 0, returnToSolo = false;
+    const meter = $('level').firstElementChild;
+    $('gain').oninput = e => { sensitivity = Number(e.target.value) };
+
+    // Ses sadece analiz düğümüne gider. Hoparlöre veya bir kayıt aygıtına bağlanmaz.
+    async function toggleMicrophone() {
+      if (mic || pending) { stopMicrophone(); return }
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      if (!navigator.mediaDevices?.getUserMedia || !Audio) {
+        $('message').textContent='Mikrofon bu pencerede kullanılamıyor. Dosyayı doğrudan Chrome veya Edge ile aç.';
+        return;
+      }
+      const request = {};
+      pending = request;
+      $('micText').textContent='İptal et';
+      $('message').textContent='Tarayıcıdan mikrofon erişimine izin ver.';
+      try {
+        const ctx = request.ctx = new Audio();
+        const ready = ctx.resume().catch(() => {});
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: {channelCount:1, autoGainControl:false, noiseSuppression:false, echoCancellation:false},
+          video: false
+        });
+        if (pending !== request) { stream.getTracks().forEach(track => track.stop()); return }
+        request.stream = stream;
+        await ready;
+        if (pending !== request) return;
+        const source = ctx.createMediaStreamSource(stream);
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'highpass'; filter.frequency.value = 65;
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 2048;
+        source.connect(filter).connect(analyser);
+        const track = stream.getAudioTracks()[0];
+        if (!track || track.readyState === 'ended') throw new Error('Mikrofon kapandı');
+        track.onended = () => {
+          if (mic?.track === track) stopMicrophone('Mikrofon bağlantısı kesildi. Tekrar açabilirsin.');
+        };
+        mic = {ctx, stream, track, source, filter, analyser, frame:new Float32Array(analyser.fftSize),
+               level:0, tail:0, phase:0, lastTime:time, levels:[{at:time, value:0}]};
+        pending = null;
+        returnToSolo = solo;
+        stage.classList.add('live');
+        $('mic').setAttribute('aria-pressed','true');
+        $('micText').textContent='Mikrofonu kapat';
+        $('message').textContent='';
+        if (!solo) toggleMode();
+        pause(false);
+      } catch (error) {
+        if (pending !== request) return;
+        const reason = {
+          NotAllowedError: 'Mikrofon izni verilmedi. Adres çubuğundan mikrofon iznini açıp tekrar dene.',
+          NotFoundError: 'Mikrofon bulunamadı. Bir mikrofon bağlayıp tekrar dene.',
+          NotReadableError: 'Mikrofona erişilemiyor. Diğer uygulamaları ve ses girişini kontrol et.'
+        };
+        stopMicrophone(reason[error.name] || 'Mikrofon başlatılamadı. Chrome veya Edge ile tekrar dene.');
+      }
+    }
+    function stopMicrophone(message='') {
+      const active = mic, session = mic || pending;
+      if (!session) return;
+      pending = mic = null;
+      session.stream?.getTracks().forEach(track => track.stop());
+      session.source?.disconnect();
+      session.filter?.disconnect();
+      if (session.ctx && session.ctx.state !== 'closed') session.ctx.close().catch(()=>{});
+      stage.classList.remove('live');
+      $('mic').setAttribute('aria-pressed','false');
+      $('micText').textContent='Mikrofonu aç';
+      $('message').textContent=message;
+      if (active) {
+        burst = -100;
+        if (returnToSolo !== solo) toggleMode();
+        render();
+      }
+    }
+    function measure() {
+      const {analyser, frame} = mic;
+      analyser.getFloatTimeDomainData(frame);
+      let energy = 0;
+      for (let i=0; i<frame.length; i++) energy += frame[i]*frame[i];
+      // RMS seviyesini dBFS ölçeğine çevir, fısıltı ile yüksek sesi ayır.
+      const db = 10*Math.log10(energy/frame.length + 1e-12) + sensitivity;
+      const target = smooth(-58,-13,db);
+      const dt = min(.12,max(0,time-mic.lastTime));
+      mic.lastTime = time;
+      // Hızlı yükselme ve yumuşak sönme konuşma hecelerini görünür kılar.
+      mic.level += (target-mic.level)*(1-exp(-dt/(target>mic.level ? .032 : .155)));
+      mic.tail += (mic.level-mic.tail)*(1-exp(-dt/.105));
+      mic.phase += dt*(1.6+3.2*mic.level);
+      // Yalnızca kısa bir ses şiddeti geçmişi tut. En yeni değer sağda görünür.
+      const levels = mic.levels;
+      if (dt>0) levels.push({at:time, value:mic.level});
+      while (levels.length>1 && levels[1].at<=time-travelTime) levels.shift();
+      meter.style.transform='scaleX('+mic.level+')';
+    }
+    $('mic').onclick = toggleMicrophone;
+    window.addEventListener('pagehide', () => stopMicrophone());
+    let last = performance.now(), lastDraw = -1, burst = -100;
+    let W, H, band, scale, unit, samples, points, baseAmp, colours;
+    let previousStatus = '', previousTitle = '', previousButton = '';
+    const ramp = [0, .16, .33, .44, .535, .62, .72, .84, 1];
+    const palettes = [
+      ['#008aff','#00c9ff','#007bff','#2075ff','#acacff','#ffa48a','#ffb497','#af81ff','#9767ff'],
+      ['#00c8ff','#08eaff','#00c2ff','#54baff','#e1e4ff','#ffdfcf','#fff0d8','#d5c5ff','#bb88ff'],
+      ['#006aff','#2b9aff','#005aff','#009bff','#707fff','#af84ff','#e48dff','#8475ff','#6385ff'],
+      ['#1c7bff','#00e8ff','#489bff','#7ebcff','#ccd7ff','#ffb8df','#ffbbac','#c9acff','#716dff']
+    ];
+    function gradient(ctx, shades) {
+      const line = ctx.createLinearGradient(0,0,W,0);
+      shades.forEach((c,i) => line.addColorStop(ramp[i],c));
+      return line;
+    }
+    function resize() {
+      W = field.clientWidth; H = field.clientHeight;
+      if (!W || !H) return;
+      scale = min(2, devicePixelRatio || 1, 3200/W);
+      unit = max(.72, min(H/790, W/870, 2.1));
+      baseAmp = min(H * (W < H ? .147 : H <= 540 ? .146 : .176), W * .217);
+      band = Math.ceil(min(H, max(2.95*baseAmp + 78*unit, H*.48)));
+      samples = min(400,max(152,Math.ceil(W/5)));
+      points = new Float32Array((samples+1)*7);
+      for (const [canvas,ctx,ratio] of [[rays,ink,scale],[haze,glow,min(.42,820/W)]]) {
+        canvas.width = Math.round(W*ratio); canvas.height = Math.round(band*ratio);
+        canvas.style.height = band+'px';
+        ctx.setTransform(canvas.width/W,0,0,canvas.height/band,0,0);
+        ctx.lineCap = ctx.lineJoin = 'round';
+        ctx.globalCompositeOperation = 'lighter';
+      }
+      colours = palettes.map(p => gradient(ink,p));
+      colours.push(gradient(glow,palettes[0]));
+      render();
+    }
+
+    // Otomatik animasyondaki dalga yüksekliği.
+    const keyframes = [
+      [0,.48],[1.4,.41],[2.3,.43],[2.95,.13],
+      [3.55,.085],[4.45,.23],[5.55,.44],[6.33,.40],
+      [7.28,.23],[8.1,.35],[9.0,.19],[9.5,.025],
+      [10.15,0],[13.9,0],[14.18,.025],[14.85,.46],
+      [15.86,.55],[16.7,.48],[18.31,.34],[19.3,.30],
+      [20.45,.32],[duration,.48]
+    ];
+    function amplitudeAt(t) {
+      let i = 1;
+      while (i < keyframes.length-1 && keyframes[i][0] < t) i++;
+      const a = keyframes[i-1], b = keyframes[i];
+      const before = keyframes[max(0,i-2)], after = keyframes[min(keyframes.length-1,i+1)];
+      const span = b[0]-a[0], u = (t-a[0])/span;
+      const v0 = i === 1 ? 0 : (b[1]-before[1])*span/(b[0]-before[0]);
+      const v1 = i === keyframes.length-1 ? 0 : (after[1]-a[1])*span/(after[0]-a[0]);
+      return (2*u-3)*u*u*(a[1]-b[1])+a[1]+u*(1-u)*((1-u)*v0-u*v1);
+    }
+    // [faz, yükseklik, frekans, renk, çekirdek kalınlığı, parlaklık]
+    const strands = [
+      [ 3.28,.37,1.12,2,.78,.37], [-2.88,.47,.96,3,.76,.48],
+      [-2.34,.52,1.06,2,.87,.54], [ 2.25,.54,.95,3,.80,.48],
+      [ 1.72,.49,1.18,2,.98,.63], [-1.72,.60,.91,1,.90,.54],
+      [ 1.30,.57,1.08,3,.95,.63], [-1.35,.73,1.08,2,1.02,.65],
+      [ .90,.72,.96,2,1.07,.75], [-.61,.84,.97,3,1.11,.77],
+      [ .49,.93,1.02,3,1.24,.78], [-1.05,.99,1,0,1.88,.91],
+      [ 0,1,1,1,2.56,1]
+    ];
+    function stroke(ctx, path, colour, width, alpha) {
+      ctx.strokeStyle = colours[colour];
+      ctx.lineWidth = width * unit;
+      ctx.globalAlpha = alpha;
+      ctx.stroke(path);
+    }
+
+    function wave(t) {
+      const age = time-burst;
+      const pulse = age >= 0 && age < 4;
+      const moment = pulse ? 9.52+age*1.1 : t;
+      const surge = mic ? mic.level : smooth(9.54,9.93,moment) * (1-smooth(12.05,13.94,moment));
+      const flash = mic ? .39*mic.tail**2 : smooth(11.77,12,moment) * (1-smooth(12.06,12.55,moment));
+      const amplitude = mic ? 0 : max(0,amplitudeAt(t));
+      const travel = time*4/duration;
+      const angle = tau*time/duration;
+      const speed = mic ? mic.phase : (moment-11.1)*3.08;
+      const cycles = (W < H ? 2.12 : 3.02) - (mic ? 0 : .78*smooth(12.1,13.85,moment));
+      const frequency = W < H ? 2.43 : 3.38;
+      const half = band/2;
+      const radius = baseAmp;
+      const hush = clamp(amplitude*5.4);
+      const fade = .27+.73*max(hush,surge);
+      $('sky').style.opacity = flash*.88;
+      ink.clearRect(0,0,W,band);
+      glow.clearRect(0,0,W,band);
+
+      // İki ana dalga ile on bir ince çizginin paylaştığı örnekleri bir kez hesapla.
+      const skew = .42*sin(7*angle), trail = 1-smooth(12.1,13.98,moment);
+      const wavePhase = angle*9;
+      const levels = mic?.levels;
+      let cursor = 0;
+      for (let j=0;j<=samples;j++) {
+        const x = j/samples, fromRight = 1-x;
+        const cover = .20+.80*sin(Math.PI*x)**.83;
+        let localAmp = 0, peakAmp;
+        if (levels) {
+          const at = time - fromRight*travelTime;
+          while (cursor+1<levels.length && levels[cursor+1].at<=at) cursor++;
+          const a = levels[cursor], b = levels[cursor+1];
+          const level = b ? a.value + (b.value-a.value)*clamp((at-a.at)/(b.at-a.at)) : a.value;
+          peakAmp = cover*(.006 + .99*level);
+        } else {
+          const delay = fromRight*(pulse ? .72 : .85);
+          const open = smooth(9.52+delay,9.84+delay,moment)*trail;
+          // Sabit fazdaki bir tepe, zaman arttıkça daha küçük x değerlerine kayar.
+          const dx = x+travel-.85;
+          const bell = exp(-((dx-Math.round(dx))**2)/(W<H ? .075 : .040));
+          localAmp = (amplitude*bell + .045*hush)*(1-open);
+          peakAmp = cover*open;
+        }
+        const k = j*7;
+        points[k] = x*W;
+        points[k+1] = localAmp;
+        points[k+2] = peakAmp;
+        points[k+3] = tau*frequency*(x+travel-.85) + skew;
+        points[k+4] = (x-.451)*tau*cycles;
+        points[k+5] = x-.5;
+        points[k+6] = sin(x*12+wavePhase);
+      }
+      strands.forEach(([offset, gain, rate, palette, width, light], i) => {
+        const path = new Path2D();
+        const fine = i<11;
+        const drift = fine ? .48*sin(angle*(4+i%4)+i*1.74) : 0;
+        const yaw = offset+drift;
+        const turn = sin(angle*5+i*.86);
+        const soft = fine ? .74+.22*turn : 1;
+        const lift = fine ? .11 : .055;
+        let lastX, lastY;
+        for (let j=0;j<=samples;j++) {
+          const k = j*7, x = points[k], swell = points[k+6];
+          const a = points[k+3]*rate + yaw*.61 + (fine ? .4 : .11)*swell;
+          const small = (cos(a)*.83+sin(a*.49+angle*6+i*.34)*.29) * points[k+1];
+          const b = points[k+4]*rate+speed+yaw + (fine ? .24 : .047)*swell;
+          const big = (cos(b) + lift*sin(b*.51+turn+points[k+5]))*points[k+2];
+          const y = half - radius*gain*(small + big);
+          if (j===0) path.moveTo(-1,y);
+          else path.quadraticCurveTo(lastX,lastY,(lastX+x)*.5,(lastY+y)*.5);
+          lastX=x; lastY=y;
+        }
+        path.lineTo(W+1,lastY);
+        const opacity = light*soft*(fine ? fade : 1);
+        if (fine) {
+          stroke(glow,path,4,6,opacity*.16);
+          stroke(ink,path,palette,width*3.1,opacity*.082);
+          stroke(ink,path,palette,width,opacity);
+        } else {
+          const main = i===12;
+          const energy = (main ? 1 : .51)*(mic ? .37+.87*mic.level : 1);
+          stroke(glow,path,4,main?24:16,.37*energy);
+          stroke(glow,path,4,main?11:8,.67*energy);
+          stroke(ink,path,0,main?16:10,.038*energy);
+          stroke(ink,path,0,main?10:7,.077*energy);
+          stroke(ink,path,0,main?6.1:4,.155*energy);
+          stroke(ink,path,0,width+1.3,.32*energy);
+          stroke(ink,path,palette,width,opacity*.91);
+          if (main) stroke(ink,path,1,1.12,.71);
+        }
+      });
+    }
+    function render() {
+      if (!W || !H) return;
+      if (mic && !paused) measure();
+      const t = time % duration;
+      if (solo) { wave(t); return }
+      const done = t >= 16.7;
+      const count = min(13,max(0, Math.floor((t-4.45)/.181)+1));
+      const title = done ? 'System clear' : 'System Check';
+      const caption = done ? '13 of 13 confirmed' : t<4.23 ? 'Starting checks' : count+' of 13 checked';
+      const button = paused ? 'Resume' : done ? 'Dismiss' : 'Stop';
+      if (previousTitle !== title) heading.textContent = previousTitle = title;
+      if (previousStatus !== caption) status.textContent = previousStatus = caption;
+      if (previousButton !== button) action.textContent = previousButton = button;
+      const intro = smooth(0,4.45,t);
+      const progress = .035+.235*intro+.73*smooth(4.45,6.85,t);
+      $('progress').style.transform = 'scaleX('+progress+')';
+      $('report').style.setProperty('--rule',smooth(4.15,4.45,t));
+      for (let i=0;i<rows.length;i++) {
+        const p = smooth(4.45+i*.181,4.68+i*.181,t)*(1-smooth(duration-.5,duration,t));
+        const row = rows[i];
+        if (row.reveal === p) continue;
+        row.reveal = p;
+        row.style.opacity = p;
+        row.style.transform = 'translateY('+(1-p)*4+'px)';
+        row.style.visibility = p === 0 ? 'hidden' : 'visible';
+      }
+      wave(t);
+    }
+    let animId = 0;
+    function tick(now) {
+      animId=0;
+      if (paused || document.hidden) return;
+      time += max(0, min(.12,(now-last)*.001));
+      last=now;
+      if (now-lastDraw > 1000/65) { render(); lastDraw=now }
+      animId=requestAnimationFrame(tick);
+    }
+    function schedule() {
+      last=performance.now();
+      cancelAnimationFrame(animId);
+      if (!paused && !document.hidden) animId=requestAnimationFrame(tick);
+    }
+    let timer;
+    function wake() {
+      stage.classList.add('awake');
+      clearTimeout(timer);
+      if (!paused) timer = setTimeout(() => stage.classList.remove('awake'),2600);
+    }
+    function icon(button, active, text) {
+      const pair = button.querySelectorAll('svg');
+      pair[0].toggleAttribute('hidden',active);
+      pair[1].toggleAttribute('hidden',!active);
+      button.setAttribute('aria-label',text);
+    }
+    function pause(value) {
+      paused = value;
+      if (mic) {
+        mic.track.enabled = !paused;
+        if (paused) meter.style.transform='scaleX(0)';
+        else if (mic.ctx.state === 'suspended') mic.ctx.resume().catch(()=>{});
+      }
+      icon($('play'),paused,paused ? 'Oynat (Boşluk)' : 'Duraklat (Boşluk)');
+      render(); schedule(); wake();
+    }
+    function toggleMode() {
+      solo = !solo;
+      stage.classList.toggle('solo',solo);
+      $('solo').setAttribute('aria-pressed',String(solo));
+      $('solo').setAttribute('aria-label',solo ? 'Kontrolleri göster (D)' : 'Yalnızca dalga (D)');
+      action.tabIndex = solo ? -1 : 0;
+      render(); wake();
+    }
+    function restart() { if (!mic) { time=0; burst=-100; pause(false) } }
+    function fullscreen() {
+      if (!document.fullscreenEnabled) return;
+      const change = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+      change.catch(wake);
+    }
+    if (!document.fullscreenEnabled) $('full').hidden = true;
+    document.addEventListener('fullscreenchange', () => {
+      const on = !!document.fullscreenElement;
+      icon($('full'),on,on ? 'Tam ekrandan çık (F)' : 'Tam ekran (F)');
+      wake();
+    });
+    action.onclick = () => {
+      if (!paused && time%duration>=16.7) { action.blur(); toggleMode() }
+      else pause(!paused);
+    };
+    $('solo').onclick=toggleMode;
+    $('play').onclick=() => pause(!paused);
+    $('reset').onclick=restart;
+    $('full').onclick=fullscreen;
+    field.onclick = () => {
+      if (paused) pause(false);
+      if (!mic) burst=time;
+      wake();
+    };
+    document.addEventListener('keydown', event => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
+      if (event.code==='Space' && event.target.tagName!=='BUTTON') {
+        event.preventDefault(); pause(!paused);
+      } else if (event.code==='KeyM') toggleMicrophone();
+      else if (event.code==='KeyR') restart();
+      else if (event.code==='KeyD') toggleMode();
+      else if (event.code==='KeyF') fullscreen();
+    });
+    stage.addEventListener('pointermove',wake,{passive:true});
+    stage.addEventListener('pointerdown',wake,{passive:true});
+    $('tools').addEventListener('click',e => {
+      if (e.detail) e.target.closest('button')?.blur();
+      wake();
+    });
+    window.addEventListener('resize',resize);
+    document.addEventListener('visibilitychange',schedule);
+    resize();
+    if (location.hash === '#dalga') toggleMode();
+    pause(paused);
+  })();
+  </script>
+</body>
+</html>
